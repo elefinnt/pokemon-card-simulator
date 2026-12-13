@@ -3,7 +3,10 @@ import type { Provider } from 'next-auth/providers'
 import Discord from 'next-auth/providers/discord'
 import Google from 'next-auth/providers/google'
 import { DrizzleAdapter } from '@auth/drizzle-adapter'
+import { after } from 'next/server'
 import { db } from '@/db'
+import { AUTH_SIGN_IN_PATH } from '@/lib/oauth-sign-in'
+import { getPostHogClient } from '@/lib/posthog-server'
 
 /**
  * Build the enabled provider list. Discord is always on; Google switches on
@@ -45,7 +48,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: db ? DrizzleAdapter(db) : undefined,
   providers: buildProviders(),
   pages: {
-    signIn: '/',
+    signIn: AUTH_SIGN_IN_PATH,
+    error: AUTH_SIGN_IN_PATH,
   },
   session: {
     strategy: db ? 'database' : 'jwt',
@@ -56,6 +60,25 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         session.user.id = user?.id ?? token.sub ?? ''
       }
       return session
+    },
+  },
+  events: {
+    signIn({ user, account, isNewUser }) {
+      const distinctId = user.id
+      if (!distinctId || !account || !process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN) return
+
+      const properties = { provider: account.provider, is_new_user: isNewUser === true }
+      after(async () => {
+        try {
+          const posthog = getPostHogClient()
+          // Auth.js can fire createUser when linking a provider to an existing account.
+          if (isNewUser) posthog.capture({ distinctId, event: 'account_created', properties })
+          posthog.capture({ distinctId, event: 'sign_in_completed', properties })
+          await posthog.flush()
+        } catch (error) {
+          console.error('Could not record sign-in analytics:', error)
+        }
+      })
     },
   },
 })
