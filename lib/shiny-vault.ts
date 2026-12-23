@@ -1,4 +1,5 @@
 import type { PokemonCard } from './pokemon'
+import { asReverseHolo } from './reverse-holo'
 
 export const SHINY_VAULT_COMPANIONS: Record<string, string> = {
   sm115: 'sma',
@@ -35,13 +36,13 @@ export function buildShinyVaultCards(
     const card = pick(uncommons) ?? pick(commons) ?? pick(rares)
     if (card) cards.push(card)
   }
-  let reverse: PokemonCard | undefined
   if (vault.length && Math.random() < (boostHit ? 0.7 : SHINY_VAULT_CHANCE)) {
-    reverse = pick(Math.random() < 0.75 ? babyShinies : fullArts) ?? pick(vault)
+    const shiny = pick(Math.random() < 0.75 ? babyShinies : fullArts) ?? pick(vault)
+    if (shiny) cards.push({ ...shiny, foil: true })
   } else {
-    reverse = pick(reversePool)
+    const reverse = pick(reversePool)
+    if (reverse) cards.push(asReverseHolo(reverse))
   }
-  if (reverse) cards.push({ ...reverse, foil: true })
   const hit = Math.random() < (boostHit ? 0.75 : 0.16)
     ? pick(ultras) ?? pick(rares)
     : pick(rares) ?? pick(ultras) ?? pick(uncommons) ?? pick(commons)

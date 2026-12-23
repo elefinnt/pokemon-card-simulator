@@ -4,7 +4,7 @@ import { MessageSquarePlus } from 'lucide-react'
 import posthog from 'posthog-js'
 import { openFeedback, useFeedbackDialog } from '@/lib/feedback-dialog'
 
-/** Always-visible corner button so feedback is one tap away on any page. */
+/** Corner button for opening feedback outside the pack opener. */
 export function FeedbackFab() {
   const { open } = useFeedbackDialog()
   if (open) return null

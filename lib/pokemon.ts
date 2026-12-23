@@ -27,6 +27,7 @@ import {
 } from './god-pack'
 import { ensurePacksLoaded, getPack } from './packs'
 import { getCardsForSet } from './pokemontcg/cards'
+import priceSnapshot from './pokemontcg/price-snapshot.json'
 import {
   classifyTier,
   isFoilCard,
@@ -35,7 +36,8 @@ import {
   type CardTier,
 } from './pokemontcg/rarity'
 import { correctedRarity } from './rarity-corrections'
-import type { RawCard } from './pokemontcg/types'
+import { asReverseHolo } from './reverse-holo'
+import type { RawCard, SetPrices } from './pokemontcg/types'
 
 export type { CardTier }
 
@@ -52,6 +54,8 @@ export interface PokemonCard {
   tier: CardTier
   /** Has a holographic shine treatment */
   foil: boolean
+  /** Pulled as the reverse-holo printing of this card. */
+  reverseHolo?: boolean
   /** Has a rainbow / secret-rare overlay */
   rainbow: boolean
   /** Master Ball foil treatment (Prismatic Evolutions god-pack opener) */
@@ -61,6 +65,8 @@ export interface PokemonCard {
 export interface OpenedPack {
   setId: string
   cards: PokemonCard[]
+  /** Last known prices for these pulls while the latest set prices load. */
+  prices?: SetPrices
   /** Index of the guaranteed "hit" (rare slot) card within `cards` */
   hitIndex: number
   bestTier: CardTier
@@ -229,7 +235,7 @@ function buildModernCards(
   cards.push(...draw(uncommonCount, pool.uncommon, pool.common, pool.rare))
 
   const art = rollArtSlot(groups, fillers)
-  if (art) cards.push(art)
+  if (art) cards.push(art.tier === 'ultra' ? art : asReverseHolo(art))
 
   const hit = rollRareSlot(groups, pool.rare, boostHit)
   if (hit) cards.push(hit)
@@ -253,7 +259,17 @@ function finalisePack(
     if (cards[i].tier === bestTier) hitIndex = i
   }
 
-  return { setId, cards, hitIndex, bestTier, poolTotal, packType }
+  // Keep prices separate from the cards persisted to the binder and feed.
+  const snapshot: Record<string, SetPrices> = priceSnapshot
+  const prices: SetPrices = {}
+  for (const { id } of cards) {
+    const entry = snapshot[setIdFromCardId(id)]?.[id]
+    if (entry) prices[id] = entry
+  }
+  return {
+    setId, cards, hitIndex, bestTier, poolTotal, packType,
+    prices: Object.keys(prices).length ? prices : undefined,
+  }
 }
 
 export interface OpenPackOptions {

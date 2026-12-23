@@ -1,4 +1,5 @@
 import type { PokemonCard } from './pokemon'
+import { asReverseHolo } from './reverse-holo'
 
 /**
  * Sword & Shield Trainer Gallery packs (Brilliant Stars, Astral Radiance,
@@ -68,11 +69,6 @@ function pickOr(
   ...fallbacks: PokemonCard[][]
 ): PokemonCard | undefined {
   return pick(primary) ?? fallbacks.map(pick).find(Boolean)
-}
-
-function asReverseHolo(card: PokemonCard): PokemonCard {
-  if (card.foil) return card
-  return { ...card, foil: true }
 }
 
 function drawMany(

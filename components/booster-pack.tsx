@@ -7,19 +7,21 @@ import { Pokeball } from './poke-card'
 export function BoosterPack({
   pack,
   ripping,
+  pending = false,
   locked = false,
   onOpen,
   onLockedClick,
 }: {
   pack: PackDef
   ripping: boolean
+  pending?: boolean
   locked?: boolean
   onOpen: () => void
   /** Shown to guests who tap a pack after their free allowance is spent. */
   onLockedClick?: () => void
 }) {
   return (
-    <div className="flex flex-col items-center gap-8">
+    <div className="flex flex-col items-center gap-5">
       <button
         type="button"
         onClick={() => {
@@ -30,14 +32,14 @@ export function BoosterPack({
           }
           onOpen()
         }}
-        disabled={ripping}
+        disabled={ripping || pending}
         aria-label={
           locked
             ? `Sign in to open the ${pack.name} booster pack`
             : `Open the ${pack.name} booster pack`
         }
         className={cn(
-          'group relative w-[240px] max-w-[70vw] cursor-pointer select-none rounded-[1.75rem] transition-transform duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default',
+          'group relative w-[clamp(13rem,60svh-13rem,18rem)] max-w-[70vw] cursor-pointer select-none rounded-[1.75rem] transition-transform duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default',
           locked && 'opacity-80',
           ripping
             ? 'animate-rip-shake'
@@ -74,7 +76,7 @@ export function BoosterPack({
             <img
               src={pack.logo || '/placeholder.svg'}
               alt={`${pack.name} logo`}
-              className="w-[80%] object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.55)]"
+              className="max-h-[min(32vw,16svh)] w-[80%] object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.55)]"
             />
             <span className="rounded-full bg-black/25 px-3 py-1 text-xs font-bold uppercase tracking-widest text-white/90 backdrop-blur">
               Booster Pack
@@ -87,11 +89,11 @@ export function BoosterPack({
         </div>
       </button>
 
-      <p className="text-sm font-medium text-muted-foreground">
+      <p className="text-sm font-semibold text-foreground">
         {ripping
           ? 'Ripping open…'
           : locked
-            ? 'Sign in free for unlimited packs'
+            ? 'No free packs left'
             : 'Tap the pack to rip it open'}
       </p>
     </div>

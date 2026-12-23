@@ -4,14 +4,19 @@ import { useEffect } from 'react'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { PokemonCard } from '@/lib/pokemon'
+import type { CollectedCard } from '@/lib/collection-types'
+import type { SetPrices } from '@/lib/pokemontcg/types'
 import { TIER_META } from '@/lib/rarity'
+import { CardPrices, CollectionPrices } from './card-prices'
 import { TiltCard } from './tilt-card'
 
 export function CardZoomModal({
   card,
+  prices,
   onClose,
 }: {
-  card: PokemonCard | null
+  card: PokemonCard | CollectedCard | null
+  prices?: SetPrices | null
   onClose: () => void
 }) {
   useEffect(() => {
@@ -37,7 +42,7 @@ export function CardZoomModal({
       role="dialog"
       aria-modal="true"
       aria-label={`${card.name} details`}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center-safe justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
@@ -53,7 +58,7 @@ export function CardZoomModal({
           <X className="size-4" />
         </button>
 
-        <TiltCard card={card} />
+        <TiltCard card={card} className={'setId' in card ? 'max-w-[38svh]' : 'max-w-[45svh]'} />
 
         <div className="w-full rounded-xl border border-border bg-card p-4 text-center">
           <h3 className="font-display text-xl font-extrabold text-card-foreground">
@@ -67,6 +72,7 @@ export function CardZoomModal({
               )}
             >
               {card.rarity || meta.label}
+              {'reverseHolo' in card && card.reverseHolo && ' · ' + (prices?.[card.id]?.reverseLabel ?? 'Reverse holo')}
             </span>
             {card.number && (
               <span className="rounded-full border border-border px-2.5 py-0.5 text-muted-foreground">
@@ -74,7 +80,11 @@ export function CardZoomModal({
               </span>
             )}
           </div>
-          {card.artist && (
+          {prices !== undefined && ('setId' in card
+            ? <CollectionPrices id={card.id} prices={prices} />
+            : <CardPrices card={card} prices={prices} />
+          )}
+          {'artist' in card && card.artist && (
             <p className="mt-3 text-xs text-muted-foreground">
               Illustrated by {card.artist}
             </p>

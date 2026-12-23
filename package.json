@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --require ./scripts/register-typescript.cjs --test tests/*.test.cjs",
     "snapshot": "node scripts/generate-pool-snapshot.mjs",
+    "snapshot:prices": "node --require ./scripts/register-typescript.cjs scripts/generate-price-snapshot.cjs",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",

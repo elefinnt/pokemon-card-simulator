@@ -1,8 +1,10 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useSession } from 'next-auth/react'
-import { IdCard, Sparkles, ShieldAlert } from 'lucide-react'
+import { IdCard, LibraryBig, Sparkles, ShieldAlert } from 'lucide-react'
+import { collectionPath } from '@/lib/nav'
 import { useProfile } from '@/lib/profile'
 import { useCollection } from '@/lib/collection'
 import { cn } from '@/lib/utils'
@@ -12,10 +14,9 @@ import { AccountSettings } from './account-settings'
 
 type Tab = 'details' | 'showcase' | 'account'
 
-/**
- * The tabbed profile editor (details + showcase). Rendered inline on the
- * profile page; both tabs persist through the shared useProfile hook.
- */
+const controlClass =
+  'flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9'
+
 export function ProfileEditor({ onSaved }: { onSaved?: () => void }) {
   const { data: session } = useSession()
   const { data: profile, saveDetails, saveShowcase } = useProfile()
@@ -36,7 +37,7 @@ export function ProfileEditor({ onSaved }: { onSaved?: () => void }) {
 
   return (
     <div className="rounded-2xl border border-border bg-card p-5 sm:p-6">
-      <div className="mb-5 grid grid-cols-3 gap-1 rounded-xl border border-border bg-background/50 p-1">
+      <div className="mb-5 grid grid-cols-2 gap-1 rounded-xl border border-border bg-background/50 p-1 sm:grid-cols-4">
         <TabButton
           label="Details"
           icon={IdCard}
@@ -49,6 +50,13 @@ export function ProfileEditor({ onSaved }: { onSaved?: () => void }) {
           active={tab === 'showcase'}
           onClick={() => setTab('showcase')}
         />
+        <Link
+          href={collectionPath()}
+          className={cn(controlClass, 'text-foreground hover:bg-muted')}
+        >
+          <LibraryBig className="size-4 text-primary" />
+          Collection
+        </Link>
         <TabButton
           label="Account"
           icon={ShieldAlert}
@@ -90,9 +98,10 @@ function TabButton({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors',
+        controlClass,
         active
           ? 'bg-primary text-primary-foreground'
           : 'text-muted-foreground hover:text-foreground',

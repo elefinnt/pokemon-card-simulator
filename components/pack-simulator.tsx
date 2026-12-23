@@ -16,6 +16,7 @@ import {
 } from '@/lib/nav'
 import { firstCopyIds } from '@/lib/collection-new'
 import type { OpenedPack } from '@/lib/pokemon'
+import { useSetPrices } from './use-set-prices'
 import { useCollection } from '@/lib/collection'
 import { useFreePacks, recordFreePackOpened } from '@/lib/free-packs'
 import { openFreeTrial } from '@/lib/free-trial-dialog'
@@ -69,16 +70,29 @@ export function PackSimulator({
   const [pack, setPack] = useState<PackDef | null>(initialPack)
   const [opened, setOpened] = useState<OpenedPack | null>(null)
   const [ripping, setRipping] = useState(false)
-  const [prefetching, setPrefetching] = useState(false)
+  const prices = useSetPrices(
+    opened?.setId ?? (ripping ? pack?.id : undefined),
+    opened?.cards.map(card => card.id).join(','),
+    opened?.prices,
+  )
   const [error, setError] = useState<string | null>(null)
   const [lastBoosted, setLastBoosted] = useState(false)
   const [newCardIds, setNewCardIds] = useState<Set<string>>(new Set())
   const [collectionSetId, setCollectionSetId] = useState<string | null>(
     () => initialCollectionSet ?? null,
   )
-  const { data: collection, record, reset, refresh: refreshCollection, isAuthenticated } = useCollection()
+  const {
+    data: collection,
+    record,
+    reset,
+    refresh: refreshCollection,
+    isAuthenticated,
+    hasRemoteCollection,
+  } = useCollection()
   const { status: authStatus } = useSession()
   const free = useFreePacks()
+  const isGuest = authStatus === 'unauthenticated'
+  const guestLimitReached = isGuest && free.exhausted
   const { data: trades } = useTrades()
   const pathname = usePathname()
 
@@ -232,27 +246,17 @@ export function PackSimulator({
   // they sign in and rip.
   useEffect(() => {
     if (!pack || stage !== 'sealed') return
-    let cancelled = false
-    setPrefetching(true)
-    prefetchPool(pack.id)
-      .finally(() => {
-        if (!cancelled) setPrefetching(false)
-      })
-    return () => {
-      cancelled = true
-    }
+    void prefetchPool(pack.id)
   }, [pack, stage])
 
   const rip = useCallback(async () => {
-    if (!pack || ripping) return
-    // Guests rip from a free allowance; once it's spent they must sign in.
-    if (!isAuthenticated && free.exhausted) return
+    if (!pack || ripping || guestLimitReached || (!isAuthenticated && !isGuest)) return
     primeAudio()
     setRipping(true)
     setError(null)
     const started = Date.now()
     // The final free pack rolls with boosted odds to reward signing in.
-    const boosted = !isAuthenticated && free.isLastFree
+    const boosted = isGuest && free.isLastFree
     const preOwned = new Set(ownedIdsRef.current)
     try {
       const res = isAuthenticated
@@ -266,7 +270,7 @@ export function PackSimulator({
       // Signed-in analytics are captured server-side as `pack_opened`; guests
       // are tracked here since their opens never hit the authenticated route.
       record(data)
-      if (!isAuthenticated) {
+      if (isGuest) {
         recordFreePackOpened()
         posthog.capture('guest_pack_opened', {
           set_id: pack.id,
@@ -292,13 +296,14 @@ export function PackSimulator({
     ripping,
     record,
     isAuthenticated,
-    free.exhausted,
+    isGuest,
+    guestLimitReached,
     free.isLastFree,
     free.used,
   ])
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pb-20">
+    <div className={`mx-auto w-full max-w-6xl px-4 ${stage === 'sealed' ? '' : 'pb-20'}`}>
       {stage === 'select' && (
         <section>
           <div className="theme-hero mx-auto max-w-2xl pt-10 text-center sm:pt-16">
@@ -332,7 +337,7 @@ export function PackSimulator({
                 packs={packs}
                 collection={collection}
                 onSelect={selectPack}
-                requiresSignIn={!isAuthenticated && free.exhausted}
+                requiresSignIn={guestLimitReached}
               />
             </div>
           )}
@@ -344,7 +349,7 @@ export function PackSimulator({
                 collection={collection}
                 onOpenPack={selectPack}
                 onReset={reset}
-                requiresSignIn={!isAuthenticated && free.exhausted}
+                requiresSignIn={guestLimitReached}
                 setFilter={collectionSetId ?? 'all'}
                 onSetFilter={changeCollectionFilter}
               />
@@ -372,8 +377,8 @@ export function PackSimulator({
       )}
 
       {stage === 'sealed' && pack && (
-        <section className="flex flex-col items-center pt-8">
-          <div className="mb-8 flex w-full items-center justify-between gap-2">
+        <section className="relative flex min-h-[calc(100svh-4.5rem)] flex-col items-center pb-5 pt-2 md:pt-5">
+          <div className="mb-3 flex w-full items-center justify-between gap-2 md:absolute md:top-4 md:mb-0">
             <Button
               variant="ghost"
               onClick={backToSelect}
@@ -392,53 +397,51 @@ export function PackSimulator({
             </Button>
           </div>
 
-          <div className="mb-8 text-center">
-            <h1 className="font-display text-2xl font-extrabold text-foreground">
-              {pack.name}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {pack.series} Series · {pack.year}
-            </p>
-            {prefetching && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                Loading card pool…
+          <div className="my-auto flex w-full max-w-md flex-col items-center text-center">
+            <div className="mb-6">
+              <h1 className="text-balance font-display text-2xl font-extrabold text-foreground sm:text-3xl">
+                {pack.name}
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {pack.series} · {pack.year}
               </p>
-            )}
-          </div>
+            </div>
 
-          <div className="flex min-h-[26rem] flex-col items-center gap-6">
             <BoosterPack
               pack={pack}
               ripping={ripping}
-              locked={!isAuthenticated && free.exhausted}
+              pending={authStatus === 'loading'}
+              locked={guestLimitReached}
               onOpen={rip}
               onLockedClick={() => openFreeTrial('open_attempt')}
             />
-            {!isAuthenticated && !free.exhausted && (
-              <FreePacksIndicator state={free} />
+            {error && (
+              <div role="alert" className="mt-4 flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-foreground">
+                <AlertCircle className="size-4 shrink-0 text-primary" />
+                {error}
+              </div>
             )}
-            {!isAuthenticated && free.exhausted && (
+            <PackDetails
+              pack={pack}
+              collection={hasRemoteCollection ? collection : undefined}
+            />
+            {isGuest && !free.exhausted && <FreePacksIndicator state={free} />}
+            {guestLimitReached && (
               <SignInPrompt
                 variant="compact"
-                description="That was your last free pack. Sign in free for unlimited packs — and keep the cards you've pulled."
+                className="mt-4"
+                description="Sign in to keep opening packs and save your pulls."
               />
             )}
           </div>
-
-          {error && (
-            <div className="mt-4 flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-foreground">
-              <AlertCircle className="size-4 text-primary" />
-              {error}
-            </div>
-          )}
-          <PackDetails pack={pack} />
         </section>
       )}
 
       {stage === 'revealing' && pack && opened && (
-        <section className="flex flex-col items-center pt-10">
+        <section className="flex flex-col items-center pt-6">
           <CardReveal
             cards={opened.cards}
+            prices={prices}
             pack={pack}
             packType={opened.packType}
             newCardIds={newCardIds}
@@ -452,12 +455,13 @@ export function PackSimulator({
         <section className="pt-10">
           <PulledCardsGrid
             cards={opened.cards}
+            prices={prices}
             pack={pack}
             bestTier={opened.bestTier}
             packType={opened.packType}
             newCardIds={newCardIds}
             guestGate={
-              isAuthenticated
+              !isGuest
                 ? undefined
                 : {
                     remaining: free.remaining,

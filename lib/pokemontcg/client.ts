@@ -57,6 +57,8 @@ function buildUrl(path: string, params: QueryParams): string {
 export interface ApiGetOptions {
   /** Per-attempt timeout in milliseconds. */
   timeoutMs?: number
+  /** Optional initial delay between retries for background lookups. */
+  retryDelayMs?: number
   /** Next.js data-cache revalidation window, in seconds. */
   revalidateSeconds?: number
 }
@@ -69,12 +71,16 @@ export async function apiGet<T>(
 ): Promise<T> {
   const {
     timeoutMs = DEFAULT_TIMEOUT_MS,
+    retryDelayMs = 0,
     revalidateSeconds = DEFAULT_REVALIDATE_SECONDS,
   } = options
   const url = buildUrl(path, params)
 
   let lastError: unknown
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    if (attempt && retryDelayMs) {
+      await new Promise(resolve => setTimeout(resolve, retryDelayMs * attempt))
+    }
     try {
       const res = await fetch(url, {
         headers: authHeaders(),

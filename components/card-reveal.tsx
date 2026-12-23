@@ -5,11 +5,13 @@ import confetti from 'canvas-confetti'
 import posthog from 'posthog-js'
 import { cn } from '@/lib/utils'
 import type { PokemonCard } from '@/lib/pokemon'
+import type { SetPrices } from '@/lib/pokemontcg/types'
 import type { PackDef } from '@/lib/packs'
 import type { PackType } from '@/lib/god-pack'
 import { TIER_META, isHit } from '@/lib/rarity'
 import { playSound } from '@/lib/sounds'
 import { PokeCardFace, PokeCardBack } from './poke-card'
+import { CardPrices } from './card-prices'
 import { GodPackBanner } from './god-pack-banner'
 import { isFirstCopyInPack } from '@/lib/collection-new'
 import { NewCardBadge } from './new-card-badge'
@@ -51,6 +53,7 @@ function celebrateJackpot() {
 
 export function CardReveal({
   cards,
+  prices,
   pack,
   packType = 'normal',
   newCardIds,
@@ -58,6 +61,7 @@ export function CardReveal({
   onViewCollection,
 }: {
   cards: PokemonCard[]
+  prices: SetPrices | null
   pack: PackDef
   packType?: PackType
   newCardIds?: Set<string>
@@ -104,7 +108,7 @@ export function CardReveal({
   }, [flipped, last, card.tier, special, pack.id, pack.name, packType, total, onDone])
 
   return (
-    <div className="flex w-full flex-col items-center gap-6">
+    <div className="flex w-full flex-col items-center gap-4">
       <GodPackBanner packType={packType} setId={pack.id} />
       <div className="flex w-full max-w-md items-center justify-between">
         <span className="text-sm font-semibold text-muted-foreground">
@@ -129,7 +133,7 @@ export function CardReveal({
       </div>
 
       {/* Flip card */}
-      <div className="relative w-[280px] max-w-[78vw]">
+      <div className="relative w-[280px] max-w-[min(78vw,40svh)]">
         {flipped && isNew && <NewCardBadge className="-top-3" />}
         <div className="flip-scene w-full">
           <button
@@ -160,20 +164,24 @@ export function CardReveal({
       </div>
 
       {/* Card meta */}
-      <div className="flex min-h-[3.5rem] flex-col items-center gap-2 text-center">
+      <div className="flex min-h-[6rem] w-full items-center justify-center text-center" aria-live="polite">
         {flipped ? (
-          <div className="animate-pop-in">
-            <h3 className="font-display text-xl font-extrabold text-foreground">
-              {card.name}
-            </h3>
-            <span
-              className={cn(
-                'mt-1 inline-block rounded-full border px-2.5 py-0.5 text-xs font-semibold',
-                meta.badgeClass,
-              )}
-            >
-              {card.rarity || meta.label}
-            </span>
+          <div className="w-full animate-pop-in">
+            <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+              <h3 className="font-display text-xl font-extrabold text-foreground">
+                {card.name}
+              </h3>
+              <span
+                className={cn(
+                  'rounded-full border px-2.5 py-0.5 text-xs font-semibold',
+                  meta.badgeClass,
+                )}
+              >
+                {card.rarity || meta.label}
+                {card.reverseHolo && ' · ' + (prices?.[card.id]?.reverseLabel ?? 'Reverse holo')}
+              </span>
+            </div>
+            <CardPrices card={card} prices={prices} />
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">Tap the card to reveal</p>

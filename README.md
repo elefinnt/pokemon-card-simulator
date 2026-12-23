@@ -58,7 +58,7 @@ Share your friend code to build your crew, then send and receive trade offers to
 1. **Browse** — Pick a set from the pack picker.
 2. **Sign in** — Connect with Discord to open packs and save your collection.
 3. **Rip** — Tap the sealed booster and watch it tear open.
-4. **Reveal** — Flip each card. Celebrate the bangers.
+4. **Reveal** — Flip each card to see its Cardmarket 30-day average in euros and TCGplayer market value in US dollars when available. Select a card in the summary to see each source's update date.
 5. **Collect** — Check your binder, chase completion, open another.
 6. **Share & trade** — Post to the community feed, add friends, and trade for the cards you're missing.
 
@@ -91,6 +91,16 @@ pnpm dev
 Open [http://localhost:3000](http://localhost:3000) and start ripping.
 
 For Discord sign-in, cloud collection saving, friends, and trading, copy `.env.example` to `.env` and fill in your credentials (Discord OAuth + a MySQL `DATABASE_URL`). A Pokémon TCG API key is optional but recommended for higher rate limits.
+
+Card reveals, pack summaries and binder previews show the Cardmarket 30-day
+average in EUR and the TCGplayer market price in USD. The server uses
+[TCGdex](https://tcgdex.dev/markets-prices) for Base Set and recent expansions
+missing price guides in the [Pokémon TCG API](https://docs.pokemontcg.io/api-reference/cards/card-object/).
+Other sets use the Pokémon TCG API. Dated prices are available before a live
+refresh completes. Refreshes are cached for a day and TCGdex lookups are
+limited to the cards in view. A dash indicates a missing quote for that print.
+Run `pnpm snapshot:prices` to refresh the fallback file or
+`pnpm snapshot:prices me2pt5 me6` to refresh specific sets.
 
 Before deploying, run `pnpm db:setup-pack-limits` to create the shared cooldown
 counter table. See [usage controls](./docs/usage-controls.md) for limits, Vercel

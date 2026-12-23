@@ -1,4 +1,5 @@
 import type { PokemonCard } from './pokemon'
+import { asReverseHolo } from './reverse-holo'
 import { cardHasNumberPrefix } from './set-companions'
 
 export const GENERATIONS_SET_ID = 'g1'
@@ -142,7 +143,7 @@ export function buildGenerationsCards(
   cards.push(...drawMany(2, uncommons, commons))
 
   const reverse = pick(reversePool)
-  if (reverse) cards.push(asFoil(reverse))
+  if (reverse) cards.push(asReverseHolo(reverse))
 
   const rcCommon = pickOr(rcPools.common, radiant)
   if (rcCommon) cards.push(asFoil(rcCommon))

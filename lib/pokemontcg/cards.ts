@@ -1,4 +1,4 @@
-import { apiGet, PokemonTcgError } from './client'
+import { apiGet, PokemonTcgError, type ApiGetOptions } from './client'
 import { cached } from './cache'
 import { getSnapshotForSet } from './snapshot'
 import type { ApiListResponse, CardDetail, RawCard } from './types'
@@ -29,22 +29,8 @@ const DETAIL_FIELDS = [
 
 const PAGE_SIZE = 250
 
-function fetchCardsPage(
-  setId: string,
-  page: number,
-  orderBy = 'number',
-) {
-  return apiGet<ApiListResponse<RawCard>>('/cards', {
-    q: `set.id:${setId}`,
-    page,
-    pageSize: PAGE_SIZE,
-    orderBy,
-    select: POOL_FIELDS,
-  })
-}
-
-function mergeCardsById(pages: RawCard[][]): RawCard[] {
-  const byId = new Map<string, RawCard>()
+function mergeCardsById<T extends { id: string }>(pages: T[][]): T[] {
+  const byId = new Map<string, T>()
   for (const page of pages) {
     for (const card of page) {
       if (!byId.has(card.id)) byId.set(card.id, card)
@@ -53,8 +39,23 @@ function mergeCardsById(pages: RawCard[][]): RawCard[] {
   return [...byId.values()]
 }
 
-async function fetchAllCardsForSet(setId: string): Promise<RawCard[]> {
-  const first = await fetchCardsPage(setId, 1)
+/** Share pagination and duplicate-page recovery across card and price queries. */
+export async function fetchAllCardsForSet<T extends { id: string }>(
+  setId: string,
+  select: string,
+  options?: ApiGetOptions,
+): Promise<T[]> {
+  function fetchCardsPage(page: number, orderBy = 'number') {
+    return apiGet<ApiListResponse<T>>('/cards', {
+      q: `set.id:${setId}`,
+      page,
+      pageSize: PAGE_SIZE,
+      orderBy,
+      select,
+    }, options)
+  }
+
+  const first = await fetchCardsPage(1)
   const pages = [first.data]
 
   // Page 1 tells us the total, so fetch any remaining pages in parallel rather
@@ -62,9 +63,7 @@ async function fetchAllCardsForSet(setId: string): Promise<RawCard[]> {
   const pageCount = Math.ceil(first.totalCount / (first.pageSize || PAGE_SIZE))
   if (pageCount > 1) {
     const rest = await Promise.all(
-      Array.from({ length: pageCount - 1 }, (_, i) =>
-        fetchCardsPage(setId, i + 2),
-      ),
+      Array.from({ length: pageCount - 1 }, (_, i) => fetchCardsPage(i + 2)),
     )
     for (const res of rest) pages.push(res.data)
   }
@@ -73,8 +72,27 @@ async function fetchAllCardsForSet(setId: string): Promise<RawCard[]> {
   if (first.totalCount > 0 && cards.length < first.totalCount) {
     // Later pages can duplicate page 1 on large sets. A reverse-ordered
     // first page picks up the tail (secret rares) that pagination skipped.
-    const tail = await fetchCardsPage(setId, 1, '-number')
+    const tail = await fetchCardsPage(1, '-number')
     cards = mergeCardsById([cards, tail.data])
+  }
+
+  if (cards.length < first.totalCount) {
+    // Ascended Heroes can repeat the same 250 cards even in reverse order.
+    // Use the committed IDs to request the gap without copying stale fields.
+    const known = getSnapshotForSet(setId)
+    const seen = new Set(cards.map(card => card.id))
+    const missing = known?.length === first.totalCount
+      ? known.filter(card => !seen.has(card.id))
+      : []
+    for (let i = 0; i < missing.length; i += 50) {
+      const batch = missing.slice(i, i + 50)
+      const extra = await apiGet<ApiListResponse<T>>('/cards', {
+        q: batch.map(card => `id:${card.id}`).join(' OR '),
+        pageSize: PAGE_SIZE,
+        select,
+      }, options)
+      cards = mergeCardsById([cards, extra.data])
+    }
   }
 
   if (first.totalCount > 0 && cards.length < first.totalCount) {
@@ -95,7 +113,7 @@ export function getCardsForSet(setId: string): Promise<RawCard[]> {
   // Released card pools are static. Refresh at snapshot-generation time rather
   // than doing background API work on every new serverless instance.
   if (snapshot && process.env.LIVE_POOL_REFRESH !== 'true') return Promise.resolve(snapshot)
-  return cached(`cards:${setId}`, () => fetchAllCardsForSet(setId), {
+  return cached(`cards:${setId}`, () => fetchAllCardsForSet<RawCard>(setId, POOL_FIELDS), {
     seed: () => getSnapshotForSet(setId),
   })
 }

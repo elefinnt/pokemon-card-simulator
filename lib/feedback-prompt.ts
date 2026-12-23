@@ -3,9 +3,8 @@
 import { useSyncExternalStore } from 'react'
 
 /**
- * Occasional, non-blocking nudge to leave feedback. The floating button is
- * always there; this only pops a small card after a couple of pack opens,
- * then stays quiet for weeks if dismissed.
+ * After a couple of pack opens, offer feedback when the visitor returns
+ * to browsing. Stay quiet for weeks if dismissed.
  */
 
 const STORAGE_KEY = 'packrip.feedbackPrompt.v1'

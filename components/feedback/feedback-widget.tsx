@@ -1,5 +1,6 @@
 'use client'
 
+import { OutsidePack } from '@/components/outside-pack'
 import { FeedbackDialogHost } from './feedback-dialog'
 import { FeedbackFab } from './feedback-fab'
 import { FeedbackNudge } from './feedback-nudge'
@@ -8,8 +9,10 @@ import { FeedbackNudge } from './feedback-nudge'
 export function FeedbackWidget() {
   return (
     <>
-      <FeedbackFab />
-      <FeedbackNudge />
+      <OutsidePack>
+        <FeedbackFab />
+        <FeedbackNudge />
+      </OutsidePack>
       <FeedbackDialogHost />
     </>
   )

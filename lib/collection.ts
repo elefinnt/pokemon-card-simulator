@@ -184,6 +184,8 @@ export function useCollection() {
     loading: isAuthenticated && loading,
     syncError,
     isAuthenticated,
+    // The empty server snapshot is also used before or after a failed load.
+    hasRemoteCollection: isAuthenticated && remoteData !== SERVER_SNAPSHOT,
   }
 }
 

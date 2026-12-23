@@ -1,4 +1,5 @@
 import type { PokemonCard } from './pokemon'
+import { asReverseHolo } from './reverse-holo'
 
 export const CROWN_ZENITH_SET_ID = 'swsh12pt5'
 export const GALARIAN_GALLERY_SET_ID = 'swsh12pt5gg'
@@ -54,11 +55,6 @@ function pickOr(
   ...fallbacks: PokemonCard[][]
 ): PokemonCard | undefined {
   return pick(primary) ?? fallbacks.map(pick).find(Boolean)
-}
-
-function asReverseHolo(card: PokemonCard): PokemonCard {
-  if (card.foil) return card
-  return { ...card, foil: true }
 }
 
 function drawMany(

@@ -10,7 +10,8 @@ import {
   summarizeSet,
 } from '@/lib/collection'
 import { Button } from '@/components/ui/button'
-import { CardDetailModal } from './card-detail-modal'
+import { CardZoomModal } from './card-zoom-modal'
+import { useSetPrices } from './use-set-prices'
 import { SignInPrompt } from './sign-in-prompt'
 import { PackSection } from './collection/pack-section'
 import { CollectionCardThumb } from './collection/collection-card-thumb'
@@ -37,6 +38,8 @@ export function CollectionView({
 }) {
   const [confirmReset, setConfirmReset] = useState(false)
   const [selectedCard, setSelectedCard] = useState<CollectedCard | null>(null)
+  const selectedPack = selectedCard && packs.find(pack => binderSetIds(pack.id).includes(selectedCard.setId))
+  const prices = useSetPrices(selectedPack?.id, selectedCard?.id)
   const [query, setQuery] = useState('')
   const [localFilter, setLocalFilter] = useState(setFilter)
   const activeFilter = onSetFilter ? setFilter : localFilter
@@ -139,6 +142,9 @@ export function CollectionView({
           value={activeFilter}
           onChange={changeFilter}
         />
+        <p className="text-center text-xs text-muted-foreground">
+          Select a collected card to see Cardmarket and TCGplayer prices.
+        </p>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -231,8 +237,9 @@ export function CollectionView({
         )}
       </div>
 
-      <CardDetailModal
+      <CardZoomModal
         card={selectedCard}
+        prices={prices}
         onClose={() => setSelectedCard(null)}
       />
     </div>

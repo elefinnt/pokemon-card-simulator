@@ -2,12 +2,14 @@
 
 import { useState } from 'react'
 import type { PokemonCard } from '@/lib/pokemon'
+import type { SetPrices } from '@/lib/pokemontcg/types'
 import type { PackDef } from '@/lib/packs'
 import type { PackType } from '@/lib/god-pack'
 import { TIER_META } from '@/lib/rarity'
 import { PokeCardFace } from './poke-card'
 import { GodPackBanner } from './god-pack-banner'
 import { CardZoomModal } from './card-zoom-modal'
+import { CardPrices } from './card-prices'
 import { SignInPrompt } from './sign-in-prompt'
 import { isFirstCopyInPack } from '@/lib/collection-new'
 import { NewCardBadge } from './new-card-badge'
@@ -25,6 +27,7 @@ export interface GuestGate {
 
 export function PulledCardsGrid({
   cards,
+  prices,
   pack,
   bestTier,
   packType = 'normal',
@@ -35,6 +38,7 @@ export function PulledCardsGrid({
   onViewCollection,
 }: {
   cards: PokemonCard[]
+  prices: SetPrices | null
   pack: PackDef
   bestTier: PokemonCard['tier']
   packType?: PackType
@@ -46,6 +50,7 @@ export function PulledCardsGrid({
 }) {
   const [active, setActive] = useState<PokemonCard | null>(null)
   const bestMeta = TIER_META[bestTier]
+  const hasPrices = prices !== null && cards.some(card => prices[card.id])
 
   // Sort so the good pulls come first. Keep the pack index so a second
   // copy of a new card does not also get the New badge.
@@ -86,20 +91,35 @@ export function PulledCardsGrid({
         />
       )}
 
-      <div className="grid w-full grid-cols-3 gap-3 pt-3 sm:grid-cols-4 md:grid-cols-5">
+      <p className="text-center text-xs text-muted-foreground" aria-live="polite">
+        {prices === null
+          ? 'Loading prices…'
+          : hasPrices
+            ? 'Cardmarket 30-day average (EUR) · TCGplayer market (USD)'
+            : 'Prices unavailable for these pulls'}
+      </p>
+      <div className="grid w-full grid-cols-3 items-start gap-x-3 gap-y-6 sm:grid-cols-4 md:grid-cols-5">
         {sorted.map(({ card, packIndex }, i) => (
           <button
             key={card.id + i}
             type="button"
             onClick={() => setActive(card)}
-            aria-label={`View ${card.name}`}
             className="relative animate-card-in rounded-xl transition-transform duration-200 hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             style={{ animationDelay: `${i * 45}ms` }}
           >
             {isFirstCopyInPack(newCardIds, cards, packIndex) && (
               <NewCardBadge className="-top-2" />
             )}
-            <PokeCardFace card={card} showShine={card.tier === 'ultra'} />
+            <span className="sr-only">View </span>
+            <div className="relative">
+              <PokeCardFace card={card} showShine={card.tier === 'ultra'} />
+              {card.reverseHolo && (
+                <span className="absolute inset-x-0 bottom-1 mx-auto w-fit rounded-full bg-black/80 px-2 py-0.5 text-[10px] font-semibold text-white">
+                  {prices?.[card.id]?.reverseLabel ?? 'Reverse holo'}
+                </span>
+              )}
+            </div>
+            {hasPrices && <CardPrices card={card} prices={prices} compact />}
           </button>
         ))}
       </div>
@@ -111,7 +131,7 @@ export function PulledCardsGrid({
         onViewCollection={onViewCollection}
       />
 
-      <CardZoomModal card={active} onClose={() => setActive(null)} />
+      <CardZoomModal card={active} prices={prices} onClose={() => setActive(null)} />
     </div>
   )
 }

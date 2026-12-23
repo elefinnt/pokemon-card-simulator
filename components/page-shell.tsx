@@ -1,5 +1,6 @@
 import { SiteHeader } from '@/components/site-header'
 import { SiteFooter } from '@/components/site-footer'
+import { OutsidePack } from '@/components/outside-pack'
 
 /** Shared page chrome: glow backdrop, site header and footer. */
 export function PageShell({ children }: { children: React.ReactNode }) {
@@ -18,7 +19,9 @@ export function PageShell({ children }: { children: React.ReactNode }) {
 
       <main className="flex-1">{children}</main>
 
-      <SiteFooter />
+      <OutsidePack>
+        <SiteFooter />
+      </OutsidePack>
     </div>
   )
 }

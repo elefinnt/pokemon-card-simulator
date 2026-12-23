@@ -29,14 +29,15 @@ test('the optional text guide includes the full public catalogue and guides', as
   assert.ok(!text.includes('your_key_here'))
 })
 
-test('pack details render the parent and companion counts without an interaction', () => {
+test('pack details retain the set description and tuck companion counts under the pack totals', () => {
   const { PackDetails } = require('../components/pack-details.tsx')
   const pack = { ...DISCOVERY_PACKS.find(pack => pack.id === 'sm115'), packSize: 10 }
   const html = renderToStaticMarkup(React.createElement(PackDetails, { pack }))
+  assert.match(html, /The Shiny Vault and the legendary shiny Charizard GX\./)
+  assert.match(html, /<summary[^>]*>10 cards per pack · 163 in the set<\/summary>/)
   assert.match(html, /Shiny Vault \(94 cards\)/)
   assert.match(html, /Main set \(69 cards\)/)
-  assert.match(html, /163/)
-  assert.match(html, /href="\/packs"/)
+  assert.doesNotMatch(html, /About the|You can try|Sign in|href=|role="progressbar"/)
 })
 
 test('structured directory matches public links and the sitemap contains its canonical URL', () => {

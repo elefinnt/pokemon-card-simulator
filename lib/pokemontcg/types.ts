@@ -22,6 +22,30 @@ export interface RawCardImages {
   large?: string
 }
 
+export interface RawCardPrices {
+  id: string
+  cardmarket?: {
+    updatedAt?: string
+    prices?: { avg30?: number | null; reverseHoloAvg30?: number | null }
+  }
+  tcgplayer?: {
+    updatedAt?: string
+    prices?: Partial<Record<'normal' | 'holofoil' | 'reverseHolofoil', { market?: number | null }>>
+  }
+}
+
+/** Public price data keyed by card ID. A single pack can contain multiple prints. */
+export type SetPrices = Record<string, {
+  avg30Eur?: number
+  reverseAvg30Eur?: number
+  marketUsd?: number
+  holoMarketUsd?: number
+  reverseMarketUsd?: number
+  reverseLabel?: string
+  cardmarketUpdatedAt?: string
+  tcgplayerUpdatedAt?: string
+}>
+
 export interface RawAttack {
   name: string
   cost?: string[]

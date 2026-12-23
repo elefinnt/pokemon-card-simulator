@@ -65,6 +65,44 @@ test('Shiny Vault cards occupy only the reverse slot with both shiny categories 
   } finally { Math.random = originalRandom }
 })
 
+test('only reverse prints carry reverseHolo, including when the same card is drawn twice', async t => {
+  t.mock.method(global, 'fetch', async () => Response.json({ data: [] }))
+  let roll = 0.999
+  t.mock.method(Math, 'random', () => roll)
+  const { openPack } = require('../lib/pokemon.ts')
+  for (const [id, slot] of [['g1', 6], ['sm115', 8], ['swsh9', 8], ['swsh12pt5', 8], ['sv3pt5', 8]]) {
+    const { cards } = await openPack(id)
+    assert.equal(cards.length, 10, id)
+    assert.equal(cards[slot].reverseHolo, true, id)
+    assert.equal(cards[slot].foil, true, id)
+    assert.equal(cards.filter(c => c.reverseHolo).length, 1, id)
+    if (id === 'sv3pt5') assert.equal(cards[slot].id, cards[0].id)
+  }
+
+  // Force the slot upgrade to a shiny, gallery or illustration rare.
+  roll = 0
+  for (const id of ['sm115', 'swsh9', 'swsh12pt5', 'sv3pt5']) {
+    const { cards } = await openPack(id)
+    assert.equal(cards.length, 10, id)
+    assert.equal(cards[8].foil, true, id)
+    assert.ok(!cards.some(c => c.reverseHolo), id)
+  }
+})
+
+test('a pack includes only its own dated fallback prices, including companion pulls', async t => {
+  t.mock.method(global, 'fetch', async url => {
+    assert.ok(String(url).includes('/sets'), 'Opening a pack should not wait on price requests')
+    return Response.json({ data: [] })
+  })
+  t.mock.method(Math, 'random', () => 0)
+  const { openPack } = require('../lib/pokemon.ts')
+  const { cards, prices } = await openPack('swsh9')
+  assert.ok(cards[8].id.startsWith('swsh9tg-'))
+  assert.deepEqual(new Set(Object.keys(prices)), new Set(cards.map(card => card.id)))
+  assert.ok(prices[cards[8].id].tcgplayerUpdatedAt || prices[cards[8].id].cardmarketUpdatedAt)
+  assert.ok(cards.every(card => !('prices' in card)))
+})
+
 test('Delta Reign opens from a complete committed pool without card API requests', async () => {
   const originalFetch = global.fetch
   global.fetch = async url => {
